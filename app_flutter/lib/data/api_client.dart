@@ -38,6 +38,18 @@ class ApiClient {
     }
   }
 
+  Future<void> registerReader({required String name, required String email, required String password}) async {
+    await post('/auth/register', body: {
+      'name': name.trim(),
+      'email': email.trim(),
+      'password': password,
+    });
+  }
+
+  Future<void> resetReaderPassword(int userId, String newPassword) async {
+    await post('/users/$userId/reset-password', body: {'new_password': newPassword});
+  }
+
   Future<void> login(String email, String password) async {
     final response = await http.post(
       Uri.parse('$baseUrl/auth/login'),
