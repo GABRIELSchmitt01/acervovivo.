@@ -3,7 +3,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:acervovivo/main.dart';
 
 void main() {
-  setUp(() { SharedPreferences.setMockInitialValues({}); });
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+  });
 
   testWidgets('AcervoVivo exige login ao iniciar', (tester) async {
     await tester.pumpWidget(const AcervoVivoApp());
@@ -25,6 +27,34 @@ void main() {
 
     expect(find.text('Informe um e-mail válido.'), findsOneWidget);
     expect(find.text('Informe sua senha.'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('login explica como solicitar cadastro e recuperar acesso',
+      (tester) async {
+    await tester.pumpWidget(const AcervoVivoApp());
+    await tester.pumpAndSettle();
+
+    expect(find.text('Solicitar cadastro'), findsOneWidget);
+    expect(find.text('Esqueci minha senha'), findsOneWidget);
+
+    await tester.tap(find.text('Solicitar cadastro'));
+    await tester.pumpAndSettle();
+    expect(find.text('Solicitar cadastro'), findsNWidgets(2));
+    expect(
+      find.textContaining('O cadastro de leitores é feito pelo bibliotecário'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Entendi'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Esqueci minha senha'));
+    await tester.pumpAndSettle();
+    expect(find.text('Recuperação de acesso'), findsOneWidget);
+    expect(
+      find.textContaining('redefinição automática de senha'),
+      findsOneWidget,
+    );
     expect(tester.takeException(), isNull);
   });
 }
