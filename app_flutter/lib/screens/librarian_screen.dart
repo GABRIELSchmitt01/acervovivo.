@@ -47,6 +47,26 @@ class _LibrarianScreenState extends State<LibrarianScreen> {
     if(data!=null){try{await ApiClient.instance.post('/users',body:data);await _load();}catch(e){_msg(e.toString());}}
     for(final c in [name,email,pass,code,phone]){c.dispose();}
   }
+  Future<void> _resetReaderPassword(Map<String,dynamic> reader) async {
+    final password=TextEditingController();
+    final confirm=TextEditingController();
+    final key=GlobalKey<FormState>();
+    final next=await showDialog<String>(context:context,builder:(c)=>AlertDialog(
+      title:Text('Redefinir senha • ${reader['name']}'),
+      content:Form(key:key,child:Column(mainAxisSize:MainAxisSize.min,children:[
+        TextFormField(controller:password,obscureText:true,decoration:const InputDecoration(labelText:'Nova senha temporária'),validator:(v)=>v==null||v.length<10?'Use pelo menos 10 caracteres.':null),
+        TextFormField(controller:confirm,obscureText:true,decoration:const InputDecoration(labelText:'Confirmar senha'),validator:(v)=>v!=password.text?'As senhas não coincidem.':null),
+      ])),
+      actions:[TextButton(onPressed:()=>Navigator.pop(c),child:const Text('Cancelar')),FilledButton(onPressed:()=>key.currentState!.validate()?Navigator.pop(c,password.text):null,child:const Text('Redefinir'))],
+    ));
+    if(next!=null){
+      try{
+        await ApiClient.instance.resetReaderPassword(int.parse(reader['id'].toString()),next);
+        _msg('Senha redefinida. Informe a nova senha ao leitor por um canal privado.');
+      }catch(e){_msg(e.toString());}
+    }
+    password.dispose();confirm.dispose();
+  }
   Future<void> _loanForm() async {
     if(_books.isEmpty||_readers.isEmpty){_msg('Cadastre livros e leitores antes de registrar empréstimos.');return;}
     int? bid=int.tryParse(_books.first['id'].toString()),uid=int.tryParse(_readers.first['id'].toString());
@@ -66,7 +86,7 @@ class _LibrarianScreenState extends State<LibrarianScreen> {
     const SizedBox(height:14),Wrap(spacing:8,runSpacing:8,children:[_stat('Acervo',_books.length,Icons.menu_book),_stat('Leitores',_readers.length,Icons.people),_stat('Em aberto',_loans.length,Icons.assignment)]),
     const SizedBox(height:16),SegmentedButton<int>(segments:const [ButtonSegment(value:0,label:Text('Livros')),ButtonSegment(value:1,label:Text('Leitores')),ButtonSegment(value:2,label:Text('Empréstimos'))],selected:{_tab},onSelectionChanged:(s)=>setState(()=>_tab=s.first)),
     const SizedBox(height:12),Align(alignment:Alignment.centerRight,child:FilledButton.icon(onPressed:_loading?null:(_tab==0?_bookForm:_tab==1?_readerForm:_loanForm),icon:const Icon(Icons.add),label:Text(_tab==0?'Novo livro':_tab==1?'Novo leitor':'Novo empréstimo'))),
-    if(_loading)const Padding(padding:EdgeInsets.all(28),child:Center(child:CircularProgressIndicator()))else if(_error!=null)Padding(padding:const EdgeInsets.all(12),child:Text(_error!,style:const TextStyle(color:Colors.red)))else if(_tab==0)..._books.map((b)=>Card(child:ListTile(title:Text(b['title']),subtitle:Text('${b['author']} • ${b['available_copies']} disponível(is) de ${b['total_copies']}'),trailing:PopupMenuButton<String>(onSelected:(v)async{if(v=='edit')await _bookForm(Map<String,dynamic>.from(b));if(v=='delete'){try{await ApiClient.instance.delete('/books/${b['id']}');await _load();}catch(e){_msg(e.toString());}}},itemBuilder:(_)=>const [PopupMenuItem(value:'edit',child:Text('Editar')),PopupMenuItem(value:'delete',child:Text('Excluir'))]))))else if(_tab==1)..._readers.map((u)=>Card(child:ListTile(leading:const CircleAvatar(child:Icon(Icons.person)),title:Text(u['name']),subtitle:Text('${u['email']} • ${u['registration_code']??'Sem matrícula'}'))))else if(_tab==2)..._loans.map((l)=>Card(child:ListTile(title:Text(l['book_title']),subtitle:Text('${l['user_name']} • devolver até ${l['due_date']}'),trailing:TextButton(onPressed:()=>_return(Map<String,dynamic>.from(l)),child:const Text('Devolver'))))),
+    if(_loading)const Padding(padding:EdgeInsets.all(28),child:Center(child:CircularProgressIndicator()))else if(_error!=null)Padding(padding:const EdgeInsets.all(12),child:Text(_error!,style:const TextStyle(color:Colors.red)))else if(_tab==0)..._books.map((b)=>Card(child:ListTile(title:Text(b['title']),subtitle:Text('${b['author']} • ${b['available_copies']} disponível(is) de ${b['total_copies']}'),trailing:PopupMenuButton<String>(onSelected:(v)async{if(v=='edit')await _bookForm(Map<String,dynamic>.from(b));if(v=='delete'){try{await ApiClient.instance.delete('/books/${b['id']}');await _load();}catch(e){_msg(e.toString());}}},itemBuilder:(_)=>const [PopupMenuItem(value:'edit',child:Text('Editar')),PopupMenuItem(value:'delete',child:Text('Excluir'))]))))else if(_tab==1)..._readers.map((u)=>Card(child:ListTile(leading:const CircleAvatar(child:Icon(Icons.person)),title:Text(u['name']),subtitle:Text('${u['email']} • ${u['registration_code']??'Sem matrícula'}'),trailing:PopupMenuButton<String>(tooltip:'Ações do leitor',onSelected:(v){if(v=='reset')_resetReaderPassword(Map<String,dynamic>.from(u));},itemBuilder:(_)=>const [PopupMenuItem(value:'reset',child:Text('Redefinir senha'))]))))else if(_tab==2)..._loans.map((l)=>Card(child:ListTile(title:Text(l['book_title']),subtitle:Text('${l['user_name']} • devolver até ${l['due_date']}'),trailing:TextButton(onPressed:()=>_return(Map<String,dynamic>.from(l)),child:const Text('Devolver'))))),
   ]));
   Widget _stat(String t,int n,IconData i)=>Container(padding:const EdgeInsets.all(12),decoration:BoxDecoration(color:AppColors.card,borderRadius:BorderRadius.circular(13),border:Border.all(color:AppColors.border)),child:Row(mainAxisSize:MainAxisSize.min,children:[Icon(i,color:AppColors.forest),const SizedBox(width:7),Text('$t: $n',style:const TextStyle(fontWeight:FontWeight.w700))]));
 }

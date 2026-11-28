@@ -27,7 +27,9 @@ O workflow do GitHub Actions executa esses testes com um PostgreSQL temporário.
 
 ## Endpoints
 - `GET /health`
-- `POST /auth/login`, `GET /auth/me`, `POST /auth/change-password`
+- `POST /auth/register` cria uma conta pública de leitor (nunca aceita perfil de bibliotecário).
+- `POST /auth/login`, `GET /auth/me`, `POST /auth/change-password`.
+- `POST /users/{user_id}/reset-password` permite ao bibliotecário redefinir a senha de um leitor; a senha temporária deve ser entregue ao leitor por canal privado.
 - `GET /books`, `GET /books/{id}`, `POST/PUT/DELETE /books`
 - `POST /users`, `GET /users`
 - `POST /loans`, `POST /loans/{id}/return`, `GET /loans`

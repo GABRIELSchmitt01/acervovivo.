@@ -82,3 +82,36 @@ def test_reader_cannot_create_book(client):
         "title": "Não permitido", "author": "Teste", "total_copies": 1
     })
     assert response.status_code == 403
+
+def test_reader_self_registration_and_librarian_password_reset(client):
+    suffix = uuid.uuid4().hex[:10]
+    email = f"self-{suffix}@example.com"
+    password = "Reader-password-123"
+    created = client.post("/auth/register", json={
+        "name": "Leitor cadastrado", "email": email, "password": password
+    })
+    assert created.status_code == 201, created.text
+    assert created.json()["role"] == "reader"
+
+    reader_token = token_for(client, email, password)
+    reader_headers = {"Authorization": f"Bearer {reader_token}"}
+    forbidden = client.post(
+        f"/users/{created.json()['id']}/reset-password",
+        headers=reader_headers,
+        json={"new_password": "New-reader-password-123"},
+    )
+    assert forbidden.status_code == 403
+
+    admin_token = token_for(client, ADMIN_EMAIL, ADMIN_PASSWORD)
+    admin_headers = {"Authorization": f"Bearer {admin_token}"}
+    reset = client.post(
+        f"/users/{created.json()['id']}/reset-password",
+        headers=admin_headers,
+        json={"new_password": "New-reader-password-123"},
+    )
+    assert reset.status_code == 200, reset.text
+    assert token_for(client, email, "New-reader-password-123")
+    assert client.post("/auth/register", json={
+        "name": "Duplicado", "email": email, "password": password
+    }).status_code == 409
+

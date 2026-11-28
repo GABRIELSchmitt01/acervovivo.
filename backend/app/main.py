@@ -60,6 +60,13 @@ class UserCreate(BaseModel):
     phone:str|None=None
     registration_code:str|None=None
     role:Literal["reader","librarian"]="reader"
+class ReaderRegister(BaseModel):
+    name:str=Field(min_length=2,max_length=140)
+    email:EmailStr
+    password:str=Field(min_length=10,max_length=128)
+    phone:str|None=None
+class PasswordResetByLibrarian(BaseModel):
+    new_password:str=Field(min_length=10,max_length=128)
 class UserOut(BaseModel):
     model_config=ConfigDict(from_attributes=True)
     id:int; name:str; email:EmailStr; phone:str|None; registration_code:str|None; role:str; active:bool
@@ -140,6 +147,12 @@ def startup():
                 db.add(User(name=os.getenv("BOOTSTRAP_LIBRARIAN_NAME","Bibliotecário"),email=email,password_hash=hash_password(password),role="librarian",active=True)); db.commit()
 @app.get("/health")
 def health(): return {"status":"ok","service":"acervovivo-api"}
+@app.post("/auth/register",response_model=UserOut,status_code=201)
+def register_reader(data:ReaderRegister,db:Db):
+    email=str(data.email).lower()
+    if db.scalar(select(User.id).where(User.email==email)): raise HTTPException(409,"E-mail já cadastrado.")
+    user=User(name=data.name.strip(),email=email,phone=data.phone,password_hash=hash_password(data.password),role="reader",active=True)
+    db.add(user); db.commit(); db.refresh(user); return user
 @app.post("/auth/login")
 def login(data:LoginIn,db:Db):
     user=db.scalar(select(User).where(User.email==str(data.email).lower()))
@@ -195,6 +208,13 @@ def create_user(data:UserCreate,db:Db,user:Librarian):
     if data.registration_code and db.scalar(select(User.id).where(User.registration_code==data.registration_code)): raise HTTPException(409,"Matrícula/código já cadastrado.")
     u=User(name=data.name.strip(),email=email,phone=data.phone,registration_code=data.registration_code,password_hash=hash_password(data.password),role=data.role,active=True)
     db.add(u); db.commit(); db.refresh(u); return u
+@app.post("/users/{user_id}/reset-password")
+def reset_reader_password(user_id:int,data:PasswordResetByLibrarian,db:Db,user:Librarian):
+    reader=db.get(User,user_id)
+    if not reader or reader.role!="reader": raise HTTPException(404,"Leitor não encontrado.")
+    reader.password_hash=hash_password(data.new_password)
+    db.commit()
+    return {"status":"ok"}
 @app.get("/users",response_model=list[UserOut])
 def users(db:Db,user:Librarian,q:str|None=None,limit:int=Query(default=100,ge=1,le=300),offset:int=Query(default=0,ge=0)):
     query=select(User)
