@@ -79,7 +79,27 @@ class _LoginScreenState extends State<LoginScreen> {
             TextFormField(controller: _name, textCapitalization: TextCapitalization.words, autofillHints: const [AutofillHints.name], decoration: const InputDecoration(labelText: 'Nome completo', prefixIcon: Icon(Icons.person_outline)), validator: (v) => v == null || v.trim().length < 2 ? 'Informe seu nome completo.' : null),
             const SizedBox(height: 14),
           ],
-          TextFormField(controller: _email, keyboardType: TextInputType.emailAddress, autofillHints: const [AutofillHints.email], decoration: const InputDecoration(labelText: 'E-mail', prefixIcon: Icon(Icons.email_outlined)), validator: (v) => v == null || !RegExp(r'^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$').hasMatch(v.trim()) ? 'Informe um e-mail válido.' : null),
+          TextFormField(controller: _email, keyboardType: TextInputType.emailAddress, autofillHints: const [AutofillHints.email], decoration: const InputDecoration(labelText: 'E-mail', prefixIcon: Icon(Icons.email_outlined)), validator: (v) => v == null || !RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+).hasMatch(v.trim()) ? 'Informe um e-mail válido.' : null),
+          const SizedBox(height: 14),
+          TextFormField(controller: _password, obscureText: !_showPassword, autofillHints: _creatingAccount ? const [AutofillHints.newPassword] : const [AutofillHints.password], decoration: InputDecoration(labelText: _creatingAccount ? 'Senha (mínimo 10 caracteres)' : 'Senha', prefixIcon: const Icon(Icons.lock_outline), suffixIcon: IconButton(onPressed: () => setState(() => _showPassword = !_showPassword), icon: Icon(_showPassword ? Icons.visibility_off : Icons.visibility))), validator: (v) => v == null || v.isEmpty ? 'Informe sua senha.' : _creatingAccount && v.length < 10 ? 'Use pelo menos 10 caracteres.' : null, onFieldSubmitted: (_) { if (!_creatingAccount) _submit(); }),
+          if (_creatingAccount) ...[
+            const SizedBox(height: 14),
+            TextFormField(controller: _confirmPassword, obscureText: !_showPassword, decoration: const InputDecoration(labelText: 'Confirmar senha', prefixIcon: Icon(Icons.lock_outline)), validator: (v) => v != _password.text ? 'As senhas não coincidem.' : null),
+          ] else
+            Align(alignment: Alignment.centerRight, child: TextButton(onPressed: _loading ? null : _forgotPassword, child: const Text('Esqueci minha senha'))),
+          if (_error != null) ...[const SizedBox(height: 12), Text(_error!, style: const TextStyle(color: Colors.red), textAlign: TextAlign.center)],
+          const SizedBox(height: 18),
+          FilledButton(onPressed: _loading ? null : _submit, style: FilledButton.styleFrom(backgroundColor: AppColors.forest, padding: const EdgeInsets.symmetric(vertical: 16)), child: _loading ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : Text(_creatingAccount ? 'Criar conta' : 'Entrar')),
+          const SizedBox(height: 8),
+          TextButton(onPressed: _loading ? null : () => setState(() { _creatingAccount = !_creatingAccount; _error = null; }), child: Text(_creatingAccount ? 'Já tenho uma conta • Entrar' : 'Não tem conta? Criar conta de leitor')),
+          const SizedBox(height: 10),
+          Text(_creatingAccount ? 'O cadastro cria uma conta de leitor. O acesso de bibliotecário é autorizado pela biblioteca.' : 'O cadastro de leitor é gratuito. O acesso de bibliotecário é fornecido pela biblioteca.', textAlign: TextAlign.center, style: const TextStyle(color: AppColors.secondaryText, fontSize: 12, height: 1.5)),
+        ]),
+      )),
+    ))),
+  );
+}
+).hasMatch(v.trim()) ? 'Informe um e-mail válido.' : null),
           const SizedBox(height: 14),
           TextFormField(controller: _password, obscureText: !_showPassword, autofillHints: _creatingAccount ? const [AutofillHints.newPassword] : const [AutofillHints.password], decoration: InputDecoration(labelText: _creatingAccount ? 'Senha (mínimo 10 caracteres)' : 'Senha', prefixIcon: const Icon(Icons.lock_outline), suffixIcon: IconButton(onPressed: () => setState(() => _showPassword = !_showPassword), icon: Icon(_showPassword ? Icons.visibility_off : Icons.visibility))), validator: (v) => v == null || v.isEmpty ? 'Informe sua senha.' : _creatingAccount && v.length < 10 ? 'Use pelo menos 10 caracteres.' : null, onFieldSubmitted: (_) { if (!_creatingAccount) _submit(); }),
           if (_creatingAccount) ...[
