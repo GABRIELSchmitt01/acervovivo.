@@ -69,7 +69,9 @@ Future<void> showBookDetails(BuildContext context, Book book) {
                 child: Row(
                   children: [
                     Icon(
-                      available ? Icons.check_circle_outline : Icons.info_outline,
+                      available
+                          ? Icons.check_circle_outline
+                          : Icons.info_outline,
                       color: available ? AppColors.forest : AppColors.danger,
                     ),
                     const SizedBox(width: 10),
@@ -93,7 +95,9 @@ Future<void> showBookDetails(BuildContext context, Book book) {
               ),
               const SizedBox(height: 7),
               Text(
-                book.description,
+                book.description.trim().isEmpty
+                    ? 'A biblioteca não cadastrou uma descrição para esta obra.'
+                    : book.description,
                 style: const TextStyle(
                   color: AppColors.secondaryText,
                   height: 1.5,
@@ -105,16 +109,6 @@ Future<void> showBookDetails(BuildContext context, Book book) {
                 child: OutlinedButton(
                   onPressed: () => Navigator.of(context).pop(),
                   child: const Text('Fechar'),
-                ),
-              ),
-              const SizedBox(height: 4),
-              const Text(
-                'Informações de demonstração. O cadastro real será carregado '
-                'quando a persistência dos dados for implementada.',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: AppColors.secondaryText,
-                  fontSize: 10,
                 ),
               ),
             ],

@@ -45,6 +45,11 @@ APP_SECRET_KEY=COLE_OUTRO_SEGREDO_HEX
 BOOTSTRAP_LIBRARIAN_NAME=Bibliotecario
 BOOTSTRAP_LIBRARIAN_EMAIL=SEU_EMAIL
 BOOTSTRAP_LIBRARIAN_PASSWORD=COLE_UMA_SENHA_FORTE
+BOOTSTRAP_PLATFORM_ADMIN_NAME=Administrador AcervoVivo
+BOOTSTRAP_PLATFORM_ADMIN_EMAIL=EMAIL_ADMIN_DA_PLATAFORMA
+BOOTSTRAP_PLATFORM_ADMIN_PASSWORD=OUTRA_SENHA_FORTE
+TERMS_VERSION=rascunho-2026-11-29
+PRIVACY_VERSION=rascunho-2026-11-29
 CORS_ORIGINS=*
 ```
 
@@ -56,7 +61,31 @@ chmod 600 .env
 
 **Nunca faça commit nem envie o arquivo `.env` ao GitHub.** Ele contém as credenciais reais do banco e do bibliotecário.
 
-## 3. Iniciar API e banco
+## 3. Preparar a migracao
+
+Na pasta `/opt/acervovivo/backend`, faca um backup restauravel e valide uma copia isolada antes de alterar o banco. A API nao aplica migracoes automaticamente.
+
+## Migracao multi-instituicao - etapa futura
+
+Nao execute esta etapa sem janela aprovada. Para banco existente, pare as escritas, gere e restaure um dump, compare contagens e vinculos. Depois de verificar que o schema e exatamente o legado esperado:
+
+1. Marque a baseline no banco legado (isso grava a versao Alembic, mas nao transforma o schema):
+
+   ```bash
+   docker compose run --rm api alembic stamp 20261129_00
+   ```
+
+2. Aplique a revisao que associa os dados atuais a Biblioteca Principal:
+
+   ```bash
+   docker compose run --rm api alembic upgrade head
+   ```
+
+3. Valide que todos os registros mantem seus IDs e library_id, e que os emprestimos continuam ligados ao mesmo livro e leitor.
+
+Em banco vazio, use `alembic upgrade head` sem `stamp`. Stamp exige conferencia manual de tabelas, colunas, restricoes e indices. Se o schema nao corresponder, pare e crie uma revisao adequada. Para reverter apos uso, restaure o backup validado.
+
+## 4. Iniciar API e banco
 
 Na pasta `/opt/acervovivo/backend`:
 
@@ -66,7 +95,7 @@ docker compose ps
 docker compose logs -f api
 ```
 
-A primeira inicialização cria automaticamente as tabelas e o bibliotecário inicial a partir das variáveis do `.env`. O volume `postgres_data` mantém os dados mesmo se os containers forem recriados.
+O schema e instalado pelo Alembic antes da API. No startup, as variaveis de bootstrap provisionam o bibliotecario legado e o administrador da plataforma, com e-mails distintos. O volume postgres_data preserva os dados entre recriacoes.
 
 Teste na VPS:
 
@@ -76,7 +105,7 @@ curl http://127.0.0.1:8000/health
 
 Deve retornar um JSON com `"status":"ok"`. A documentação interativa da API fica em `http://127.0.0.1:8000/docs` acessível localmente na VPS.
 
-## 4. Configurar domínio e HTTPS
+## 5. Configurar domínio e HTTPS
 
 A API está ligada a `127.0.0.1:8000` intencionalmente; não exponha essa porta diretamente. Configure um domínio/subdomínio (por exemplo, `api.seudominio.com`) com registro DNS tipo A apontando para o IP da VPS.
 
@@ -109,7 +138,7 @@ certbot --nginx -d api.seudominio.com
 
 Só use a API com o aplicativo após o HTTPS estar funcionando. Mantenha as portas 80 e 443 liberadas; não libere 5432 nem 8000 publicamente.
 
-## 5. Gerar o APK apontando para a API
+## 6. Gerar o APK apontando para a API
 
 Na pasta do Flutter, configure o endereço HTTPS real:
 
@@ -120,7 +149,7 @@ flutter build apk --release --dart-define=API_BASE_URL=https://api.seudominio.co
 
 Para emulador Android local sem HTTPS, o padrão de desenvolvimento é `http://10.0.2.2:8000`. Em celular físico, use o domínio HTTPS público.
 
-## 6. Backup básico do banco
+## 7. Backup básico do banco
 
 Crie um backup antes de atualizações:
 

@@ -1,5 +1,37 @@
 # AcervoVivo — aplicativo Flutter (primeira etapa)
 
+## Demonstração local sem API
+
+Para visualizar o cadastro de biblioteca e o painel administrativo sem enviar
+requisições a qualquer servidor, execute na pasta `app_flutter`:
+
+```powershell
+flutter run -d chrome --dart-define=DEMO_MODE=true
+```
+
+No modo de demonstração, nenhum endpoint é chamado: solicitações, decisões,
+contas e dados de teste existem somente na memória desta execução. Senhas não
+são gravadas em preferências nem armazenamento do navegador. Recarregar ou
+fechar a página limpa os dados.
+
+Para percorrer o fluxo completo:
+
+1. Abra **Cadastrar uma biblioteca** e envie uma solicitação fictícia. Use um
+   e-mail ainda não usado nesta sessão e guarde a senha informada.
+2. Volte à tela inicial e abra **Administrador da plataforma (demo local)**.
+   Esse é um acesso demonstrativo separado das contas de bibliotecário.
+3. No painel, abra a solicitação e escolha **Aprovar** ou **Rejeitar**. Ao
+   aprovar, a biblioteca e a conta de bibliotecário são criadas na memória.
+4. Saia do painel pelo Perfil, volte à tela inicial, escolha **Sou bibliotecário**
+   e entre com o e-mail e a senha do cadastro aprovado.
+5. A conta abre a navegação de bibliotecário; as listas locais começam vazias e
+   livros, leitores e empréstimos criados durante a sessão ficam isolados nessa
+   biblioteca demo.
+
+Acesso administrativo real continua separado: use **Equipe AcervoVivo** com
+uma conta de administrador provisionada pelo servidor. O botão de demo existe
+somente quando `DEMO_MODE=true`.
+
 Esta pasta contém o primeiro incremento de interface do AcervoVivo em Flutter.
 
 ## O que já foi iniciado
