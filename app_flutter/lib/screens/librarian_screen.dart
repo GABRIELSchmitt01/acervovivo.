@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../data/api_client.dart';
+import '../data/validators.dart';
 import '../theme/app_theme.dart';
 
 class LibrarianScreen extends StatefulWidget {
@@ -146,6 +147,7 @@ class _LibrarianScreenState extends State<LibrarianScreen> {
   Widget _field(TextEditingController c, String label,
           {bool required = false,
           bool numeric = false,
+            bool email = false,
           bool obscureText = false,
           int lines = 1,
           int minLength = 0}) =>
@@ -161,14 +163,14 @@ class _LibrarianScreenState extends State<LibrarianScreen> {
                 if (required && (v == null || v.trim().isEmpty)) {
                   return 'Campo obrigatório.';
                 }
+                  if (email && v != null && v.trim().isNotEmpty) {
+                    return validateEmail(v);
+                  }
                 if (minLength > 0 && (v == null || v.length < minLength)) {
                   return 'Use pelo menos $minLength caracteres.';
                 }
-                if (numeric &&
-                    v != null &&
-                    v.trim().isNotEmpty &&
-                    int.tryParse(v) == null) {
-                  return 'Informe um número válido.';
+                  if (numeric) {
+                    return validateInteger(v ?? '', required: required);
                 }
                 return null;
               }));
@@ -513,7 +515,7 @@ class _ReaderRegistrationDialogState extends State<_ReaderRegistrationDialog> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   _field(_name, 'Nome completo', required: true),
-                  _field(_email, 'E-mail', required: true),
+                    _field(_email, 'E-mail', required: true, email: true),
                   _field(
                     _password,
                     'Senha inicial (mínimo 10 caracteres)',

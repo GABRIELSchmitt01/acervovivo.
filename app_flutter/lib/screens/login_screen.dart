@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../data/api_client.dart';
+import '../data/validators.dart';
 import '../theme/app_theme.dart';
 import 'access_screen.dart';
 
@@ -149,13 +150,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         labelText: 'E-mail',
                         prefixIcon: Icon(Icons.email_outlined),
                       ),
-                      validator: (value) {
-                        final email = value?.trim() ?? '';
-                        return RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$')
-                                .hasMatch(email)
-                            ? null
-                            : 'Informe um e-mail válido.';
-                      },
+                      validator: validateEmail,
                     ),
                     const SizedBox(height: 14),
                     TextFormField(
@@ -178,9 +173,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           ),
                         ),
                       ),
-                      validator: (value) => value == null || value.isEmpty
-                          ? 'Informe sua senha.'
-                          : null,
+                      validator: validatePassword,
                       onFieldSubmitted: (_) => _submit(),
                     ),
                     if (_error != null) ...[
