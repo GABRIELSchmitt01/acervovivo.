@@ -175,6 +175,101 @@ void main() {
     await api.clearSession();
   }, skip: !ApiClient.demoMode);
 
+  test('demo mantem disponibilidade, emprestimos e historico consistentes',
+      () async {
+    if (!ApiClient.demoMode) return;
+    final api = ApiClient.instance;
+    await api.submitLibraryRequest(_demoRequest());
+    api.enterDemoAdmin();
+    await api.post('/admin/library-requests/1/approve');
+    await api.clearSession();
+    await api.login('responsavel@example.test', 'senha-demo-segura');
+
+    final reader = await api.post('/users', body: {
+      'name': 'Leitor de estoque',
+      'email': 'leitor-estoque@example.test',
+      'password': 'senha-leitor-segura',
+      'role': 'reader',
+    }) as Map<String, dynamic>;
+    final book = await api.post('/books', body: {
+      'title': 'Livro de estoque',
+      'author': 'Autor de teste',
+      'total_copies': 1,
+    }) as Map<String, dynamic>;
+
+    final listedBooks = await api.get('/books') as List;
+    expect(listedBooks.single['available_copies'], 1);
+    expect(
+      (await api.get('/books/${book['id']}'))['available_copies'],
+      1,
+    );
+
+    final dueDate = DateTime.now()
+        .add(const Duration(days: 7))
+        .toIso8601String()
+        .substring(0, 10);
+    final loan = await api.post('/loans', body: {
+      'book_id': book['id'],
+      'user_id': reader['id'],
+      'due_date': dueDate,
+    }) as Map<String, dynamic>;
+    expect(loan['book_title'], 'Livro de estoque');
+    expect(loan['user_name'], 'Leitor de estoque');
+    expect((await api.get('/books') as List).single['available_copies'], 0);
+
+    await expectLater(
+      api.post('/loans', body: {
+        'book_id': book['id'],
+        'user_id': reader['id'],
+        'due_date': dueDate,
+      }),
+      throwsA(isA<Exception>()),
+    );
+    await expectLater(
+      api.post('/loans', body: {
+        'book_id': book['id'],
+        'user_id': -1,
+        'due_date': dueDate,
+      }),
+      throwsA(isA<Exception>()),
+    );
+    await expectLater(
+      api.post('/loans', body: {
+        'book_id': book['id'],
+        'user_id': reader['id'],
+        'due_date': '2000-01-01',
+      }),
+      throwsA(isA<Exception>()),
+    );
+    await expectLater(
+      api.put('/books/${book['id']}', body: {
+        'title': book['title'],
+        'author': book['author'],
+        'total_copies': 0,
+      }),
+      throwsA(isA<Exception>()),
+    );
+    await expectLater(
+      api.delete('/books/${book['id']}'),
+      throwsA(isA<Exception>()),
+    );
+
+    await api.post('/loans/${loan['id']}/return');
+    expect((await api.get('/books') as List).single['available_copies'], 1);
+    final history = await api.get('/loans') as List;
+    expect(history, hasLength(1));
+    expect(history.single['returned_at'], isNotNull);
+    await expectLater(
+      api.post('/loans/${loan['id']}/return'),
+      throwsA(isA<Exception>()),
+    );
+    await expectLater(
+      api.delete('/books/${book['id']}'),
+      throwsA(isA<Exception>()),
+    );
+    await api.clearSession();
+  }, skip: !ApiClient.demoMode);
+
   testWidgets(
       'fluxo real no app demo: bibliotecario cadastra, sai e leitor entra',
       (tester) async {

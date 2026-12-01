@@ -25,9 +25,10 @@ class ApiClient {
     defaultValue: false,
   );
 
-  // Demo builds intentionally do not point at a public service.
+  // Demo builds route every API operation to in-memory data, so they need no
+  // network base URL.
   static const baseUrl = demoMode
-      ? 'http://127.0.0.1:8000'
+      ? ''
       : String.fromEnvironment(
           'API_BASE_URL',
           defaultValue: 'https://acervovivo-api.duckdns.org',
@@ -329,15 +330,24 @@ class ApiClient {
     if (path == '/books' && method == 'GET') {
       return _demoBooks
           .where((book) => book['library_id'] == libraryId)
-          .map((book) => Map<String, dynamic>.from(book))
+          .map((book) => _demoBookWithAvailability(book))
           .toList();
     }
     if (path == '/books' && method == 'POST') {
       _requireDemoLibrarian();
       final book = Map<String, dynamic>.from(body as Map);
+      book.remove('available_copies');
       book.addAll({'id': ++_demoBookSequence, 'library_id': libraryId});
       _demoBooks.add(book);
       return Map<String, dynamic>.from(book);
+    }
+    final bookDetailPath = RegExp(r'^/books/(\d+)$').firstMatch(path);
+    if (bookDetailPath != null && method == 'GET') {
+      final id = int.parse(bookDetailPath.group(1)!);
+      final index = _demoBooks.indexWhere(
+          (book) => book['id'] == id && book['library_id'] == libraryId);
+      if (index < 0) throw Exception('Livro não encontrado nesta biblioteca.');
+      return _demoBookWithAvailability(_demoBooks[index]);
     }
     final bookPath = RegExp(r'^/books/(\d+)$').firstMatch(path);
     if (bookPath != null) {
@@ -348,11 +358,25 @@ class ApiClient {
       if (index < 0) throw Exception('Livro não encontrado nesta biblioteca.');
       if (method == 'PUT') {
         final updated = Map<String, dynamic>.from(body as Map);
+        final activeLoans = _demoLoans.where((loan) =>
+            loan['book_id'] == id && loan['library_id'] == libraryId &&
+            loan['returned_at'] == null).length;
+        final totalCopies = updated['total_copies'] as int? ?? 0;
+        if (totalCopies < activeLoans) {
+          throw Exception(
+              'Quantidade inválida: há $activeLoans empréstimo(s) em aberto para este livro.');
+        }
+        updated.remove('available_copies');
         updated.addAll({'id': id, 'library_id': libraryId});
         _demoBooks[index] = updated;
         return Map<String, dynamic>.from(updated);
       }
       if (method == 'DELETE') {
+        if (_demoLoans.any((loan) =>
+            loan['book_id'] == id && loan['library_id'] == libraryId)) {
+          throw Exception(
+              'Livro possui empréstimos ou histórico e não pode ser excluído.');
+        }
         _demoBooks.removeAt(index);
         return null;
       }
@@ -406,13 +430,44 @@ class ApiClient {
     if (path == '/loans' && method == 'POST') {
       _requireDemoLibrarian();
       final loan = Map<String, dynamic>.from(body as Map);
-      if (!_demoBooks.any((book) =>
-          book['id'] == loan['book_id'] && book['library_id'] == libraryId)) {
+      final bookId = int.tryParse(loan['book_id'].toString());
+      final readerId = int.tryParse(loan['user_id'].toString());
+      final bookIndex = _demoBooks.indexWhere((book) =>
+          book['id'] == bookId && book['library_id'] == libraryId);
+      if (bookIndex < 0) {
         throw Exception('Livro não encontrado nesta biblioteca.');
+      }
+      final readerIndex = _demoReaders.indexWhere((reader) =>
+          reader['id'] == readerId && reader['library_id'] == libraryId);
+      if (readerIndex < 0) {
+        throw Exception('Leitor ativo não encontrado nesta biblioteca.');
+      }
+      final dueDate = DateTime.tryParse(loan['due_date']?.toString() ?? '');
+      final today = DateTime.now();
+      if (dueDate == null ||
+          DateTime(dueDate.year, dueDate.month, dueDate.day)
+              .isBefore(DateTime(today.year, today.month, today.day))) {
+        throw Exception('Data prevista deve ser hoje ou futura.');
+      }
+      final book = _demoBooks[bookIndex];
+      final activeLoans = _demoLoans.where((item) =>
+          item['book_id'] == bookId &&
+          item['library_id'] == libraryId &&
+          item['returned_at'] == null).length;
+      final totalCopies = book['total_copies'] as int? ?? 0;
+      if (activeLoans >= totalCopies) {
+        throw Exception('Não há exemplares disponíveis.');
       }
       loan.addAll({
         'id': ++_demoLoanSequence,
         'library_id': libraryId,
+        'book_id': bookId,
+        'user_id': readerId,
+        'loan_date': DateTime(today.year, today.month, today.day)
+            .toIso8601String()
+            .substring(0, 10),
+        'book_title': book['title'],
+        'user_name': _demoReaders[readerIndex]['name'],
         'returned_at': null,
       });
       _demoLoans.add(loan);
@@ -427,18 +482,32 @@ class ApiClient {
         orElse: () =>
             throw Exception('Empréstimo não encontrado nesta biblioteca.'),
       );
-      loan['returned_at'] = DateTime.now().toUtc().toIso8601String();
+      if (loan['returned_at'] != null) {
+        throw Exception('Empréstimo já devolvido.');
+      }
+      loan['returned_at'] = DateTime.now().toIso8601String().substring(0, 10);
       return Map<String, dynamic>.from(loan);
     }
     if (path == '/auth/change-password' && method == 'POST') {
-      _requireDemoLibrarian();
-      final account =
-          _demoAccounts.firstWhere((item) => item['id'] == _user!['id']);
+      final accounts = [..._demoAccounts, ..._demoReaders];
+      final accountIndex = accounts.indexWhere((item) =>
+          item['id'] == _user!['id'] && item['role'] == _user!['role']);
+      if (accountIndex < 0) {
+        throw Exception(
+            'Este acesso demonstrativo não possui uma senha para alterar.');
+      }
+      final account = accounts[accountIndex];
       final values = Map<String, dynamic>.from(body as Map);
       if (account['_password'] != values['current_password']) {
         throw Exception('Senha atual incorreta.');
       }
-      account['_password'] = values['new_password'];
+      final newPassword = values['new_password'] as String?;
+      if (newPassword == null ||
+          newPassword.length < 10 ||
+          newPassword.length > 128) {
+        throw Exception('A senha deve ter entre 10 e 128 caracteres.');
+      }
+      account['_password'] = newPassword;
       return null;
     }
 
@@ -460,6 +529,17 @@ class ApiClient {
         'active': true,
         'library_id': account['library_id'],
       };
+
+  Map<String, dynamic> _demoBookWithAvailability(Map<String, dynamic> book) {
+    final openLoans = _demoLoans.where((loan) =>
+        loan['book_id'] == book['id'] &&
+        loan['library_id'] == book['library_id'] &&
+        loan['returned_at'] == null).length;
+    final totalCopies = book['total_copies'] as int? ?? 0;
+    final availableCopies = totalCopies - openLoans;
+    return Map<String, dynamic>.from(book)
+      ..['available_copies'] = availableCopies < 0 ? 0 : availableCopies;
+  }
 
   dynamic _demoAdminRequest(
     String method,

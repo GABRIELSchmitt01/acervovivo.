@@ -34,9 +34,15 @@ class ProfileScreen extends StatelessWidget {
                               decoration: const InputDecoration(
                                   labelText:
                                       'Nova senha (mínimo 10 caracteres)'),
-                              validator: (v) => v == null || v.length < 10
-                                  ? 'Use pelo menos 10 caracteres.'
-                                  : null),
+                              validator: (v) {
+                                if (v == null || v.length < 10) {
+                                  return 'Use pelo menos 10 caracteres.';
+                                }
+                                if (v.length > 128) {
+                                  return 'Use no máximo 128 caracteres.';
+                                }
+                                return null;
+                              }),
                           TextFormField(
                               controller: confirm,
                               obscureText: true,
@@ -131,10 +137,11 @@ class ProfileScreen extends StatelessWidget {
                       style: const TextStyle(color: AppColors.secondaryText)),
               ])),
           const SizedBox(height: 20),
-          OutlinedButton.icon(
-              onPressed: () => _changePassword(context),
-              icon: const Icon(Icons.lock_reset),
-              label: const Text('Alterar senha')),
+          if (!ApiClient.demoMode || !platformAdmin)
+            OutlinedButton.icon(
+                onPressed: () => _changePassword(context),
+                icon: const Icon(Icons.lock_reset),
+                label: const Text('Alterar senha')),
           const SizedBox(height: 10),
           OutlinedButton.icon(
               onPressed: () => showDialog<void>(

@@ -147,7 +147,7 @@ class _LibrarianScreenState extends State<LibrarianScreen> {
   Widget _field(TextEditingController c, String label,
           {bool required = false,
           bool numeric = false,
-            bool email = false,
+          bool email = false,
           bool obscureText = false,
           int lines = 1,
           int minLength = 0}) =>
@@ -163,14 +163,14 @@ class _LibrarianScreenState extends State<LibrarianScreen> {
                 if (required && (v == null || v.trim().isEmpty)) {
                   return 'Campo obrigatório.';
                 }
-                  if (email && v != null && v.trim().isNotEmpty) {
-                    return validateEmail(v);
-                  }
+                if (email && v != null && v.trim().isNotEmpty) {
+                  return validateEmail(v);
+                }
                 if (minLength > 0 && (v == null || v.length < minLength)) {
                   return 'Use pelo menos $minLength caracteres.';
                 }
-                  if (numeric) {
-                    return validateInteger(v ?? '', required: required);
+                if (numeric) {
+                  return validateInteger(v ?? '', required: required);
                 }
                 return null;
               }));
@@ -193,7 +193,15 @@ class _LibrarianScreenState extends State<LibrarianScreen> {
       _msg('Cadastre livros e leitores antes de registrar empréstimos.');
       return;
     }
-    int? bid = int.tryParse(_books.first['id'].toString()),
+    final availableBooks = _books.where((book) {
+      final available = int.tryParse(book['available_copies'].toString()) ?? 0;
+      return available > 0;
+    }).toList();
+    if (availableBooks.isEmpty) {
+      _msg('Nao ha exemplares disponiveis para emprestimo.');
+      return;
+    }
+    int? bid = int.tryParse(availableBooks.first['id'].toString()),
         uid = int.tryParse(_readers.first['id'].toString());
     final due = TextEditingController(
         text: DateTime.now()
@@ -211,7 +219,7 @@ class _LibrarianScreenState extends State<LibrarianScreen> {
                       DropdownButtonFormField<int>(
                           initialValue: bid,
                           decoration: const InputDecoration(labelText: 'Livro'),
-                          items: _books
+                          items: availableBooks
                               .map<DropdownMenuItem<int>>((x) =>
                                   DropdownMenuItem(
                                       value: int.parse(x['id'].toString()),
@@ -241,9 +249,7 @@ class _LibrarianScreenState extends State<LibrarianScreen> {
                           controller: due,
                           decoration: const InputDecoration(
                               labelText: 'Devolução prevista (AAAA-MM-DD)'),
-                          validator: (v) => DateTime.tryParse(v ?? '') == null
-                              ? 'Informe uma data válida.'
-                              : null)
+                          validator: validateDueDate),
                     ])),
                 actions: [
                   TextButton(
@@ -470,6 +476,7 @@ class _ReaderRegistrationDialogState extends State<_ReaderRegistrationDialog> {
     TextEditingController controller,
     String label, {
     bool required = false,
+    bool email = false,
     bool obscureText = false,
     int minLength = 0,
   }) =>
@@ -482,6 +489,9 @@ class _ReaderRegistrationDialogState extends State<_ReaderRegistrationDialog> {
           validator: (value) {
             if (required && (value == null || value.trim().isEmpty)) {
               return 'Campo obrigatório.';
+            }
+            if (email && value != null && value.trim().isNotEmpty) {
+              return validateEmail(value);
             }
             if (minLength > 0 && (value == null || value.length < minLength)) {
               return 'Use pelo menos $minLength caracteres.';
